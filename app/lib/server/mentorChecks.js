@@ -3,7 +3,7 @@ import { db } from '../firebaseAdmin';
 import { mentorPageInScope } from './mentorContext';
 import { assertMentorAccountScope, mentorHash } from './mentorAccountScope';
 import { refreshSavedMentorActivity } from './mentorActivitySnapshots';
-import { fetchCurrentPageContent } from './scrapeContent';
+import { fetchCurrentPageContent, pageStatusMessage } from './scrapeContent';
 import { getGscConnection } from './gscConnection';
 import { readOngoingCycle, refreshOngoingProgress } from './ongoingProgress';
 import { RequestError } from './requestAuth';
@@ -67,7 +67,7 @@ export async function runMentorCheck(uid, scope, { kind, pageUrl, cycleId }, { n
           finalUrl: html.value.finalUrl, technical: html.value.technical, htmlTitle: html.value.htmlTitle,
           h1: html.value.h1, metaDescription: html.value.seoMetaDescription, limitations: html.value.structuralLimitations }
           : { status: 'unavailable', httpStatus: html.reason?.httpStatus || null,
-            message: html.reason?.httpStatus ? `The page returned HTTP ${html.reason.httpStatus}.` : 'The live page check could not finish.' },
+            message: html.reason?.httpStatus ? pageStatusMessage(html.reason.httpStatus) : 'The live page check could not finish.' },
         indexing: google.status === 'fulfilled' ? { status: 'available', observedAt: now.toISOString(),
           indexStatusResult: google.value.inspectionResult?.indexStatusResult || null,
           inspectionResultLink: google.value.inspectionResult?.inspectionResultLink || null,

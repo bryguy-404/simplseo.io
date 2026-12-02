@@ -103,6 +103,15 @@ function extractStructuredData($) {
     limitation: 'Structured data contains website assertions, not verified business facts or proof that the content is visible.' };
 }
 
+// A site can work in a browser and still refuse automated readers. Do not tell
+// the owner to fix a page that is not broken.
+export function pageStatusMessage(status) {
+  if ([401, 403, 429, 503].includes(status)) return `Your website's security settings blocked SimplSEO from reading this page (HTTP ${status}). The page may still work normally for visitors. Ask your website host or security provider to allow the SimplSEO reader, then try again.`;
+  if ([404, 410].includes(status)) return `This page was not found (HTTP ${status}). Check the address, or choose a page that is live on your website.`;
+  if (status >= 500) return `Your website returned a temporary server error (HTTP ${status}). Try again in a few minutes.`;
+  return `The page returned HTTP ${status}, so SimplSEO could not read it. Open the page in your browser to check it loads, then try again.`;
+}
+
 // Always fetch current HTML; callers must not use client-supplied content as
 // evidence of what is on a website. Legacy fallback fields remain for old UI.
 export async function fetchCurrentPageContent(pageUrl, { property, deadline, signal, allowedHostname } = {}) {
@@ -118,7 +127,7 @@ export async function fetchCurrentPageContent(pageUrl, { property, deadline, sig
     throw new RequestError('We could not read this page. Check that it is publicly accessible and try again.', 502);
   }
   if (!response.ok) {
-    const error = new RequestError(`The page returned HTTP ${response.status}. Open the page and fix that response before reviewing it.`, 502);
+    const error = new RequestError(pageStatusMessage(response.status), 502);
     error.httpStatus = response.status;
     throw error;
   }

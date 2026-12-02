@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../app/lib/firebaseAdmin', () => ({ auth: {}, db: {} }));
 vi.mock('../app/lib/server/publicFetch', () => ({ publicFetch: vi.fn() }));
 import { publicFetch } from '../app/lib/server/publicFetch';
-import { fetchCurrentPageContent } from '../app/lib/server/scrapeContent';
+import { fetchCurrentPageContent, pageStatusMessage } from '../app/lib/server/scrapeContent';
 
 const property = 'https://example.test/';
 const pageUrl = `${property}Services?Topic=Design`;
@@ -127,5 +127,17 @@ describe('bounded first-party JSON-LD observations', () => {
     const result = await read(); expect(result.structuredData.scriptCount).toBe(12); expect(result.structuredData.truncated).toBe(true);
     expect(result.structuredData.items.length).toBe(40);
     expect(result.structuredData.items.every(item => item.name.length <= 300 && item.description.length <= 1200)).toBe(true);
+  });
+});
+
+describe('unreadable page messages', () => {
+  it('does not tell an owner to fix a page that only blocks automated readers', () => {
+    for (const status of [401, 403, 429, 503]) {
+      expect(pageStatusMessage(status)).toMatch(/security settings blocked SimplSEO/);
+      expect(pageStatusMessage(status)).not.toMatch(/fix that response/);
+    }
+    expect(pageStatusMessage(404)).toMatch(/not found/);
+    expect(pageStatusMessage(500)).toMatch(/temporary server error/);
+    expect(pageStatusMessage(418)).toMatch(/HTTP 418/);
   });
 });
