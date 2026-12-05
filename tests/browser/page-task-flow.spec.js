@@ -152,7 +152,14 @@ async function setup(page, { failGeneration = false, withQueries = false, redire
   return calls;
 }
 
+// While steps are waiting, the numbers and analysis sit in one closed "More details" box.
+async function openMore(page) {
+  const more = page.locator('summary').filter({ hasText: /^More details/ }).first();
+  if (await more.isVisible() && await more.evaluate(element => !element.parentElement.open)) await more.click();
+}
+
 async function openDetails(page, text) {
+  await openMore(page);
   const summary = page.locator('summary').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first();
   await expect(summary).toBeVisible();
   if (await summary.evaluate(element => !element.parentElement.open)) await summary.click();
@@ -734,6 +741,7 @@ test('automatic focus and multiple saved tasks survive reload, page switches, fa
   await expect(tasks.getByRole('heading', { name: 'Your next changes' })).toBeVisible();
   await expect(tasks.getByRole('article')).toHaveCount(3);
   for (const label of ['Make the opening heading more specific', 'Check a helpful link to the related service', 'Check the heading in your website editor']) await expect(tasks.getByRole('article', { name: label }).getByRole('heading')).toBeVisible();
+  await openMore(page);
   await expect(page.getByRole('region', { name: 'Automatically selected search focus' }).getByRole('heading')).toHaveText('website design for local businesses');
   await expect(page.getByText('A suggested topic to test, not measured search demand.', { exact: true }).filter({ visible: true })).toBeVisible();
   expect(calls.generations[0].focusKeywords).toEqual([]);
@@ -771,10 +779,12 @@ test('automatic focus and multiple saved tasks survive reload, page switches, fa
   await tasks.screenshot({ path: 'test-results/saved-page-plan-mobile.png', animations: 'disabled', style: 'header, .fixed { visibility: hidden !important; }' });
   await page.setViewportSize({ width: 1280, height: 850 });
   await tasks.screenshot({ path: 'test-results/saved-page-plan-desktop.png', animations: 'disabled', style: 'header, .fixed { visibility: hidden !important; }' });
+  await openMore(page);
   await page.getByRole('region', { name: 'Automatically selected search focus' }).screenshot({ path: 'test-results/automatic-search-focus-desktop.png', animations: 'disabled', style: 'header, .fixed { visibility: hidden !important; }' });
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Switch to light mode', exact: true }).press('Space');
   await tasks.screenshot({ path: 'test-results/saved-page-plan-light.png', animations: 'disabled', style: 'header, .fixed { visibility: hidden !important; }' });
+  await openMore(page);
   await page.getByRole('region', { name: 'Automatically selected search focus' }).screenshot({ path: 'test-results/automatic-search-focus-light.png', animations: 'disabled', style: 'header, .fixed { visibility: hidden !important; }' });
 });
 

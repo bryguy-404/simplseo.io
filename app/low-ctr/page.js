@@ -77,6 +77,7 @@ function LowCtrWorkspace() {
   const [contentConfirmed, setContentConfirmed] = useState(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState([]);
   const [finishSignal, setFinishSignal] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [trackingStatus, setTrackingStatus] = useState({ loading: true, error: '' });
   const generationController = useRef(null);
   const activityController = useRef(null);
@@ -305,6 +306,8 @@ function LowCtrWorkspace() {
     setSelectedTaskIds(previous => checked ? [...new Set([...previous, taskId])] : previous.filter(id => id !== taskId));
   };
 
+  const focusNeedsInput = suggestion?.analysis.searchFocus?.source === 'needs_input';
+  const tuckDetails = Boolean(plan && suggestion && !redirected && !quietMonitoring && !taskConfirmed && plan.tasks.some(task => task.status === 'todo'));
   const savedTasks = plan && <SavedPagePlan plan={plan} busy={publishingBusy || Boolean(trackingStatus.error)} savingStatus={taskSaving} error={taskError} onStatus={updateTaskStatus} onReload={() => setPlanReload(value => value + 1)} selectedTaskIds={selectedTaskIds} onTogglePublished={togglePublished} tracking={quietMonitoring || (taskConfirmed && !editingWhileTracked)} platform={data.cmsPlatform || ''} onFinish={suggestion && !redirected && !quietMonitoring && (!taskConfirmed || editingWhileTracked) ? () => setFinishSignal(value => value + 1) : null} />;
 
   if (isLoading || !isLoaded || !user) return <MainLayout><PageLoader label="Loading your website tasks…" /></MainLayout>;
@@ -347,8 +350,12 @@ function LowCtrWorkspace() {
         {generating && <p role="status" className="text-xs text-muted-foreground">{plan ? 'Checking your page and search data. Your saved tasks stay available.' : 'Reviewing your page and search data. This may take a moment.'}</p>}
         {updateCheck && !generating && <p role="status" aria-live="polite" className={`text-sm ${updateCheck.status === 'incomplete' ? 'text-amber-800 dark:text-amber-200' : 'text-muted-foreground'}`}>{updateCheck.status === 'unchanged' ? 'Your saved plan is up to date.' : updateCheck.message || (updateCheck.status === 'updated' ? 'Your saved plan has been updated.' : 'We couldn’t finish checking. Your saved plan is unchanged.')} {updateCheck.limitation && <span className="block pt-1 text-xs">{updateCheck.limitation}</span>}</p>}
       </section>}
-      {/* The task leads. Numbers, the search focus and monitoring follow it. */}
-      {suggestion?.analysis.searchFocus && !redirected && !taskConfirmed && !quietMonitoring && <div className="mb-4"><SearchFocus focus={suggestion.analysis.searchFocus} /></div>}
+      {/* The task leads. While steps are waiting, numbers, the search focus and monitoring sit in one closed box. */}
+      {focusNeedsInput && !redirected && !taskConfirmed && !quietMonitoring && <div className="mb-4"><SearchFocus focus={suggestion.analysis.searchFocus} /></div>}
+      <details open={!tuckDetails || moreOpen} onToggle={event => { if (tuckDetails && event.target === event.currentTarget) setMoreOpen(event.currentTarget.open); }} className={tuckDetails ? 'mb-6 rounded-xl border p-5' : undefined}>
+      <summary className={tuckDetails ? 'min-h-11 cursor-pointer content-center text-sm font-medium text-muted-foreground' : 'hidden'}>More details (numbers, searches, full analysis)</summary>
+      <div className={tuckDetails ? 'mt-4' : undefined}>
+      {suggestion?.analysis.searchFocus && !focusNeedsInput && !redirected && !taskConfirmed && !quietMonitoring && <div className="mb-4"><SearchFocus focus={suggestion.analysis.searchFocus} /></div>}
       <PageSearchActivity key={selected.url} pageUrl={selected.url} evidence={visibleActivity} busy={activityBusy} error={activityError} onRetry={() => setActivityReload(value => value + 1)} />
       <PageMonitoringControl key={`monitor-${selected.url}`} pageUrl={selected.url} property={property} websiteRunId={data.revampRunId} cycle={ongoingCycle} goal={goal} enabled={monitoringEnabled} disabled={publishingBusy || redirected || Boolean(trackingStatus.error)} onBusy={setMonitoringBusy} onChanged={result => { setOngoingCycle(result.cycle.lifecycle === 'active' ? result.cycle : null); setPlanReload(value => value + 1); }} onRefresh={() => setProgressReload(value => value + 1)} />
       {currentPage && <details className="mb-4 rounded-xl border bg-card p-5"><summary className="cursor-pointer text-sm font-medium">Current title and description</summary><section aria-label="Currently on your website" className="mt-4 overflow-hidden rounded-lg border border-sky-200 bg-sky-50 dark:border-sky-800 dark:bg-sky-950/30"><dl className="divide-y divide-sky-200 dark:divide-sky-800/60">
@@ -356,6 +363,7 @@ function LowCtrWorkspace() {
         <div className="p-4"><dt className="mb-2 text-xs font-semibold text-sky-800 dark:text-sky-300">Page description</dt><dd className="break-words text-sm leading-relaxed text-sky-950 dark:text-sky-100">{currentPage.seoMetaDescription || 'No meta description tag found.'}</dd></div>
       </dl></section><p className="mt-3 text-xs text-muted-foreground">Read from your website{currentPage.fetchedAt ? ` on ${new Date(currentPage.fetchedAt).toLocaleDateString()}` : ''}. Google may display different wording.</p></details>}
       {plan && suggestion && !redirected && <details className="mb-6 rounded-xl border bg-card p-5"><summary className="cursor-pointer text-sm font-medium">Full analysis and sources</summary><div className="mt-4"><PageReviewAssessment review={suggestion} onReviewPage={reviewRelatedPage} hideActions /></div></details>}
+      </div></details>
       </div>
     </>}
   </MainLayout>;
