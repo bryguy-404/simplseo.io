@@ -145,7 +145,7 @@ function SavedTask({ task, pageUrl, index, expanded = false, busy, onStatus, sel
   </article>;
 }
 
-export default function SavedPagePlan({ plan, busy, savingStatus, error, onStatus, onReload, selectedTaskIds = [], onTogglePublished, tracking = false, platform = '' }) {
+export default function SavedPagePlan({ plan, busy, savingStatus, error, onStatus, onReload, selectedTaskIds = [], onTogglePublished, tracking = false, platform = '', onFinish = null }) {
   const [skipped, setSkipped] = useState([]);
   const pageUrl = plan.review.evidence.pageUrl;
   const current = plan.tasks.filter(task => task.status === 'todo');
@@ -161,7 +161,7 @@ export default function SavedPagePlan({ plan, busy, savingStatus, error, onStatu
     <div className="space-y-2" aria-hidden="true"><div className="flex gap-1.5">{current.map(task => <div key={task.id} className={`h-1.5 flex-1 rounded-full ${selectedTaskIds.includes(task.id) ? 'bg-emerald-500' : queue[0]?.id === task.id ? 'bg-emerald-300 dark:bg-emerald-700' : 'bg-muted'}`} />)}</div></div>
     <p className="text-sm text-muted-foreground">{marked.length} of {current.length} marked as published</p>
     {queue[0] && <FocusTask key={queue[0].id} task={queue[0]} pageUrl={pageUrl} step={number(queue[0])} total={current.length} platform={platform} busy={busy} onStatus={onStatus} onTogglePublished={onTogglePublished} onSkip={id => setSkipped(previous => [...previous, id])} />}
-    {!queue[0] && marked.length > 0 && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium dark:border-emerald-800 dark:bg-emerald-950/20">Nice work. Press “Start tracking published edits” below to finish.</p>}
+    {!queue[0] && marked.length > 0 && <div role="status" className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium dark:border-emerald-800 dark:bg-emerald-950/20"><p>Nice work. {onFinish ? 'One last step: confirm your edits are live so we can start watching this page.' : 'Press “Start tracking published edits” below to finish.'}</p>{onFinish && <Button className="min-h-11" disabled={busy} onClick={onFinish}>My edits are live. Finish</Button>}</div>}
     {marked.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">Marked as published</h3>{marked.map(task => <MarkedTask key={task.id} task={task} busy={busy} onTogglePublished={onTogglePublished} />)}</div>}
     {later.length > 0 && <div className="space-y-3"><h3 className="text-sm font-semibold">{queue[0] ? 'Coming up' : 'Skipped steps'}</h3>{later.map(task => renderTask(task, number(task)))}</div>}
   </>;

@@ -76,6 +76,7 @@ function LowCtrWorkspace() {
   const [interveningMode, setInterveningMode] = useState(null);
   const [contentConfirmed, setContentConfirmed] = useState(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState([]);
+  const [finishSignal, setFinishSignal] = useState(0);
   const [trackingStatus, setTrackingStatus] = useState({ loading: true, error: '' });
   const generationController = useRef(null);
   const activityController = useRef(null);
@@ -304,7 +305,7 @@ function LowCtrWorkspace() {
     setSelectedTaskIds(previous => checked ? [...new Set([...previous, taskId])] : previous.filter(id => id !== taskId));
   };
 
-  const savedTasks = plan && <SavedPagePlan plan={plan} busy={publishingBusy || Boolean(trackingStatus.error)} savingStatus={taskSaving} error={taskError} onStatus={updateTaskStatus} onReload={() => setPlanReload(value => value + 1)} selectedTaskIds={selectedTaskIds} onTogglePublished={togglePublished} tracking={quietMonitoring || (taskConfirmed && !editingWhileTracked)} platform={data.cmsPlatform || ''} />;
+  const savedTasks = plan && <SavedPagePlan plan={plan} busy={publishingBusy || Boolean(trackingStatus.error)} savingStatus={taskSaving} error={taskError} onStatus={updateTaskStatus} onReload={() => setPlanReload(value => value + 1)} selectedTaskIds={selectedTaskIds} onTogglePublished={togglePublished} tracking={quietMonitoring || (taskConfirmed && !editingWhileTracked)} platform={data.cmsPlatform || ''} onFinish={suggestion && !redirected && !quietMonitoring && (!taskConfirmed || editingWhileTracked) ? () => setFinishSignal(value => value + 1) : null} />;
 
   if (isLoading || !isLoaded || !user) return <MainLayout><PageLoader label="Loading your website tasks…" /></MainLayout>;
   return <MainLayout>
@@ -331,7 +332,7 @@ function LowCtrWorkspace() {
       {savedContentChanged && !redirected && !taskConfirmed && !quietMonitoring && <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/25 dark:text-amber-100">Your website changed since this analysis. If you published the suggested edits, confirm them below. Otherwise, use Check for updates to review the tasks.</p>}
       {editingWhileTracked && !isMonitoringCycle(ongoingCycle) && <section aria-label="Record an additional published change" className="mb-4 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/20"><h2 id="additional-change-heading" tabIndex={-1} className="font-semibold">Your next published edits</h2><p className="text-sm">Your earlier edits are still being tracked. Only confirm another change after publishing it. Its new tracking cycle will keep your earlier results as history.</p><Button variant="link" className="h-auto px-0 text-sm" onClick={() => { setInterveningMode(false); setSelectedTaskIds([]); }}>Back to monitoring</Button></section>}
       {plan && !redirected && (quietMonitoring ? <details className="mb-4 rounded-xl border p-5"><summary className="cursor-pointer text-sm font-medium">Saved tasks and history</summary><p className="my-3 text-sm text-muted-foreground">Earlier tasks stay saved. Follow the current recommendation above before choosing more work.</p>{savedTasks}</details> : savedTasks)}
-      {suggestion && !redirected && plan && !quietMonitoring && (!taskConfirmed || editingWhileTracked) && <PageContentChangeConfirmation key={`${selected.url}:${suggestion.provenance.generatedAt}`} pageUrl={selected.url} provenance={suggestion.provenance} plan={plan} selectedTaskIds={selectedTaskIds} loading={publishingBusy} tracking={taskConfirmed && !editingWhileTracked} previousCycle={editingWhileTracked ? ongoingCycle : null} error={trackingStatus.error} onConfirmed={markContentConfirmed} />}
+      {suggestion && !redirected && plan && !quietMonitoring && (!taskConfirmed || editingWhileTracked) && <PageContentChangeConfirmation key={`${selected.url}:${suggestion.provenance.generatedAt}`} pageUrl={selected.url} provenance={suggestion.provenance} plan={plan} selectedTaskIds={selectedTaskIds} loading={publishingBusy} tracking={taskConfirmed && !editingWhileTracked} previousCycle={editingWhileTracked ? ongoingCycle : null} error={trackingStatus.error} onConfirmed={markContentConfirmed} openSignal={finishSignal} />}
       {editingWhileTracked && !redirected && <AdditionalPageChange key={ongoingCycle.id} cycle={ongoingCycle} provenance={currentPageProvenance} disabled={publishingBusy || Boolean(trackingStatus.error)} onConfirmed={markContentConfirmed} />}
       {plan?.archivedTasksAvailable && <ArchivedPageTasks pageUrl={selectedUrl} property={property} websiteRunId={data.revampRunId} />}
       {suggestion && !redirected && !plan && <fieldset disabled={pageLoading} className="min-w-0">

@@ -78,7 +78,7 @@ function LegacyPageContentChangeConfirmation({ pageUrl, provenance, onConfirmed,
 }
 
 
-function SelectedTaskConfirmation({ pageUrl, provenance, plan, selectedTaskIds = [], onConfirmed, tracking = false, loading = false, error: statusError = '', previousCycle = null }) {
+function SelectedTaskConfirmation({ pageUrl, provenance, plan, selectedTaskIds = [], onConfirmed, tracking = false, loading = false, error: statusError = '', previousCycle = null, openSignal = 0 }) {
   const { user } = useAuth();
   const id = useId();
   const active = useRef(true);
@@ -101,6 +101,16 @@ function SelectedTaskConfirmation({ pageUrl, provenance, plan, selectedTaskIds =
   const selectionReady = selectedTasks.length > 0 && selectedTasks.length === selectedTaskIds.length && new Set(selectedTaskIds).size === selectedTaskIds.length;
   const canOpen = Boolean(user?.id && provenance && cycleReady && selectionReady && !loading && !statusError && !busy && !saved && !tracking);
   const ready = canOpen && published && Boolean(summary.trim()) && summary.trim().length <= 600;
+  // The task list's finish button opens this dialog. Pressing "My edits are live" is the
+  // owner's confirmation, so the box starts ticked; an additional edit keeps its explicit warning.
+  const canOpenRef = useRef(canOpen); canOpenRef.current = canOpen;
+  const seenSignal = useRef(openSignal);
+  useEffect(() => {
+    if (openSignal === seenSignal.current) return;
+    seenSignal.current = openSignal;
+    if (!canOpenRef.current) return;
+    setPublished(!previousCycle); setConfirmOpen(true);
+  }, [openSignal, previousCycle]);
   const confirm = async () => {
     if (!ready) return;
     setBusy(true); setError('');
