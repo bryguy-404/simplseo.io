@@ -19,6 +19,7 @@ async function requestFeedback(userId, action, data = {}) {
 
 export default function DashboardFeedback({ userId, pathname, overviewReady, manual, onCloseManual }) {
   const [promptId, setPromptId] = useState(null);
+  const [askFit, setAskFit] = useState(false);
   const manualOpened = useRef(false);
   useEffect(() => {
     if (manual) manualOpened.current = true;
@@ -34,7 +35,7 @@ export default function DashboardFeedback({ userId, pathname, overviewReady, man
       if (manualOpened.current) return;
       try {
         const result = await requestFeedback(userId, 'visit');
-        if (active && !manualOpened.current) setPromptId(result.promptId || null);
+        if (active && !manualOpened.current) { setPromptId(result.promptId || null); setAskFit(Boolean(result.promptId && result.askFit)); }
       } catch { /* A prompt check must not interrupt the dashboard. */ }
     }, 400);
     return () => { active = false; clearTimeout(timer); };
@@ -45,7 +46,7 @@ export default function DashboardFeedback({ userId, pathname, overviewReady, man
     setPromptId(null);
     if (manual) onCloseManual();
   }
-  return <FeedbackCard manual={manual} onClose={async () => {
+  return <FeedbackCard manual={manual} askFit={askFit && !manual} onClose={async () => {
     close();
     if (promptId) {
       try { await requestFeedback(userId, 'dismiss', { promptId }); }

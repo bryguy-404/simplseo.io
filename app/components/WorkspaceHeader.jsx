@@ -33,6 +33,12 @@ function websiteLabel(value) {
 export default function WorkspaceHeader({ pathname, businessName, websiteUrl, isDarkMode, toggleTheme, onLogout, isAdmin = false, feedbackUserId, feedbackOverview = false }) {
   const [manualFeedback, setManualFeedback] = useState(false);
   const accountButton = useRef(null);
+  // The dashboard's "Give feedback" link opens the same card as the menu item.
+  useEffect(() => {
+    const open = () => setManualFeedback(true);
+    window.addEventListener('openFeedback', open);
+    return () => window.removeEventListener('openFeedback', open);
+  }, []);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");

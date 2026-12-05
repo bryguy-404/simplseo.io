@@ -16,6 +16,7 @@ const start = Date.parse('2026-01-01T00:00:00Z');
 const event = (action, days, extra) => updateFeedbackPrompt(uid, { action, ...extra }, start + days * day);
 beforeEach(() => {
   reset();
+  records.set('implementedSeoTips/published', { userId: uid });
   vi.stubEnv('RESEND_API_KEY', 'test-only');
   vi.stubEnv('RESEND_NOTIFICATION_FROM', 'sender@example.test');
   fetch.mockResolvedValue(Response.json({ id: 'mail-id' }));
@@ -94,4 +95,32 @@ it('counts a signed-in contact feedback message as a submission, and rejects inv
   await expect(submitDashboardFeedback(uid, { submissionId: randomUUID(), rating: 'Bad' })).rejects.toMatchObject({ status: 400 });
   expect((await POST(new Request('http://localhost/api/dashboard/feedback', { method: 'POST', body: '{}' }))).status).toBe(401);
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('waits for a published edit before asking, however long the account has existed', async () => {
+  records.delete('implementedSeoTips/published');
+  await event('visit', 0);
+  await event('feature', 1);
+  expect(await event('visit', 30)).toEqual({});
+  records.set('newPagePublications/page', { userId: uid });
+  expect((await event('visit', 30)).promptId).toBeTruthy();
+});
+
+it('adds the could-no-longer-use question once, a few weeks in, and records the answer', async () => {
+  await event('visit', 0);
+  await event('feature', 1);
+  const early = await event('visit', 8);
+  expect(early.promptId).toBeTruthy();
+  expect(early.askFit).toBeUndefined();
+  await event('dismiss', 8, early);
+  await event('feature', 39);
+  const later = await event('visit', 39);
+  expect(later.askFit).toBe(true);
+  await expect(submitDashboardFeedback(uid, { submissionId: randomUUID(), rating: 'Great', fit: 'Sad' })).rejects.toMatchObject({ status: 400 });
+  await submitDashboardFeedback(uid, { submissionId: randomUUID(), rating: 'Great', fit: 'Very disappointed' });
+  expect(JSON.parse(fetch.mock.calls[0][1].body).text).toContain('If they could no longer use SimplSEO: Very disappointed');
+  expect(records.get(state).fitAnswered).toBe(true);
+  const saved = records.get(state);
+  records.set(state, { ...saved, usedFeature: true, nextPrompt: 0, dismissals: 0 });
+  expect((await event('visit', 200)).askFit).toBeUndefined();
 });

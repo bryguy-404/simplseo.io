@@ -5,6 +5,7 @@ import { Frown, Meh, Smile, X } from 'lucide-react';
 import FeedbackDot from './FeedbackDot';
 
 const choices = [['Great', Smile], ['Okay', Meh], ['Frustrating', Frown]];
+const fitChoices = ['Very disappointed', 'Somewhat disappointed', 'Not disappointed'];
 
 // What the dot in the card's corner says. It is decoration: the card's own
 // heading, labels and status text carry everything a customer needs.
@@ -22,8 +23,9 @@ const SENT_CLOSE_MS = 4200;
  * onSend: saves the answer; rejects with a readable message if it could not.
  * onDone: the answer is saved and the thank-you has been shown.
  */
-export default function FeedbackCard({ manual, onClose, onSend, onDone }) {
+export default function FeedbackCard({ manual, askFit = false, onClose, onSend, onDone }) {
   const [rating, setRating] = useState('');
+  const [fit, setFit] = useState('');
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -93,7 +95,7 @@ export default function FeedbackCard({ manual, onClose, onSend, onDone }) {
         submissionId.current ??= crypto.randomUUID();
         setAttempted(true);
         perform(async () => {
-          await onSend({ submissionId: submissionId.current, rating, comment });
+          await onSend({ submissionId: submissionId.current, rating, comment, ...(askFit && fit ? { fit } : {}) });
           setSent(true);
         });
       }}>
@@ -108,6 +110,12 @@ export default function FeedbackCard({ manual, onClose, onSend, onDone }) {
             </span>
           </label>)}
         </fieldset>
+        {askFit && <fieldset disabled={locked} className="mt-4">
+          <legend className="text-sm font-semibold">How would you feel if you could no longer use SimplSEO? <span className="text-xs font-normal text-muted-foreground">(optional)</span></legend>
+          <div className="mt-2 grid gap-2">{fitChoices.map(value => <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-900 dark:has-[:checked]:bg-emerald-950/40 dark:has-[:checked]:text-emerald-100">
+            <input type="radio" name="dashboard-fit" value={value} checked={fit === value} onChange={() => setFit(value)} className="accent-emerald-600" />{value}
+          </label>)}</div>
+        </fieldset>}
         <label htmlFor="dashboard-feedback-comment" className="mt-4 block text-sm font-semibold">What’s one thing we could make easier? <span className="text-xs font-normal text-muted-foreground">(optional)</span></label>
         <textarea id="dashboard-feedback-comment" maxLength={2000} rows={2} value={comment} readOnly={locked}
           onChange={event => { setComment(event.target.value); setNod(count => count + 1); }}

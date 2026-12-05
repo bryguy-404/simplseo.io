@@ -135,6 +135,8 @@ const MainLayout = ({
         ) : (
           <div className="container mx-auto p-4 transition-all duration-300">
             {children}
+            {/* A visible way to leave feedback at any time; opens the same card as the Account menu. */}
+            {feedbackOverview && user && data?.isComplete && <p className="mt-8 pb-4 text-center text-sm text-muted-foreground">Have a thought about SimplSEO? <button type="button" className="min-h-11 font-medium text-foreground underline underline-offset-4" onClick={() => window.dispatchEvent(new Event('openFeedback'))}>Give feedback</button></p>}
           </div>
         )}
       </main>
