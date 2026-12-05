@@ -39,6 +39,13 @@ export function usableRecommendations(review, knownIds) {
     Array.isArray(item.evidenceIds) && item.evidenceIds.length > 0 && item.evidenceIds.every(id => knownIds.has(id)));
 }
 
+// Saved evidence can contain raw page data. Show the readable part only.
+const readableFact = text => {
+  const raw = text.search(/\[\s*\{\s*"|\{\s*"/);
+  const plain = (raw >= 0 ? text.slice(0, raw) : text).trim();
+  return plain.length > 400 ? `${plain.slice(0, 400).trimEnd()}…` : plain;
+};
+
 export function ActionBody({ item, facts, sources, compact = false }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(item.proposedText); toast.success('Suggested wording copied'); }
@@ -55,7 +62,7 @@ export function ActionBody({ item, facts, sources, compact = false }) {
     </div>}
     {item.targetUrl && <p className="text-sm">Link to this existing page: <a href={item.targetUrl} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-4">{item.targetUrl}<ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a></p>}
     <details className="border-t pt-3 text-sm"><summary className="cursor-pointer font-medium">Why this action?</summary><div className="mt-3 space-y-3"><p className="leading-relaxed">{item.reason}</p>
-      {citedFacts.map(fact => <div key={fact.id} className="rounded-lg border bg-background/50 p-3"><p className="text-xs font-medium text-muted-foreground">{fact.label}</p><p className="mt-1 text-xs leading-relaxed">{fact.text}</p></div>)}
+      {citedFacts.map(fact => ({ ...fact, text: readableFact(fact.text) })).filter(fact => fact.text).map(fact => <div key={fact.id} className="rounded-lg border bg-background/50 p-3"><p className="text-xs font-medium text-muted-foreground">{fact.label}</p><p className="mt-1 break-words text-xs leading-relaxed">{fact.text}</p></div>)}
       {citedSources.map(source => <a key={source.id} href={source.url} target="_blank" rel="noopener noreferrer" className="block break-words text-xs underline underline-offset-4">{source.title}<span className="sr-only"> (opens in a new tab)</span></a>)}
     </div></details>
   </div>;

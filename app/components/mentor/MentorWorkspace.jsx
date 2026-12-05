@@ -46,6 +46,19 @@ export function MentorWorkspaceView({ session, compact = false, onClose, firstNa
   const { completeAnimation, loadHistory } = session;
   const currentSearch = typeof window === 'undefined' ? '' : window.location.search;
   useEffect(() => { setSelection(routeSelection()); }, [pathname, currentSearch]);
+  // A page can open the mentor with a question already typed (never sent automatically).
+  const { workspace: readyWorkspace, draft: currentDraft, writeDraft } = session;
+  useEffect(() => {
+    if (!readyWorkspace) return;
+    const apply = () => {
+      let value = '';
+      try { value = sessionStorage.getItem('mentorPrefill') || ''; sessionStorage.removeItem('mentorPrefill'); } catch { /* Nothing to prefill. */ }
+      if (value && !currentDraft) { writeDraft(value.slice(0, 500)); draftRef.current?.focus(); }
+    };
+    apply();
+    window.addEventListener('openChatAssistant', apply);
+    return () => window.removeEventListener('openChatAssistant', apply);
+  }, [readyWorkspace, currentDraft, writeDraft]);
   useEffect(() => {
     const refreshSelection = () => setSelection(routeSelection());
     window.addEventListener('popstate', refreshSelection);

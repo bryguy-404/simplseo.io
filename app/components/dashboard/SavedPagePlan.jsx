@@ -1,7 +1,7 @@
 "use client";
 
-import { useId } from 'react';
-import { CheckCircle2, Copy, ListChecks } from 'lucide-react';
+import { useId, useState } from 'react';
+import { CheckCircle2, Copy, ExternalLink, ListChecks, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -63,6 +63,62 @@ function TaskControls({ task, pageUrl, busy, onStatus, selected, onTogglePublish
   </div>;
 }
 
+const copyText = async (value, field) => {
+  try { await navigator.clipboard.writeText(value); toast.success(`${field} copied`); }
+  catch { toast.error('Copy failed. You can select and copy the wording yourself.'); }
+};
+
+// Opens the mentor with a question about this exact step already typed in.
+function askMentor(label) {
+  try { sessionStorage.setItem('mentorPrefill', `I need help with this step: "${label}". Can you walk me through it?`.slice(0, 500)); } catch { /* The mentor still opens. */ }
+  window.dispatchEvent(new Event('openChatAssistant'));
+}
+
+function WordingBox({ label, value, name }) {
+  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-4">
+    <div className="min-w-0 flex-1 basis-64"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 whitespace-pre-wrap break-words text-base font-semibold leading-snug">{value}</p></div>
+    <Button variant="outline" className="h-11 shrink-0" aria-label={`Copy ${label.toLowerCase()} for ${name}`} onClick={() => copyText(value, label)}><Copy className="mr-2 h-4 w-4" aria-hidden="true" />Copy</Button>
+  </div>;
+}
+
+// One step at a time: what to change, the wording to paste, and one button to finish.
+function FocusTask({ task, pageUrl, step, total, platform, busy, onStatus, onTogglePublished, onSkip }) {
+  const item = task.recommendation;
+  const editable = isSelectableEdit(task, pageUrl);
+  const where = platform ? `your ${platform} editor` : 'your website editor';
+  return <article aria-label={item.label} className="space-y-5 rounded-xl border border-emerald-300 bg-background/80 p-5 md:p-6 dark:border-emerald-800">
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Step {step} of {total}{task.priority === 'optional' ? ' · Optional' : ''}</p>
+      <h3 className="mt-2 text-xl font-semibold">{item.label}</h3>
+      <p className="mt-2 text-base leading-relaxed">{item.instruction}</p>
+      {item.location && <p className="mt-2 text-sm text-muted-foreground">Where: {item.location}</p>}
+    </div>
+    {item.proposedText && <WordingBox label="New wording" value={item.proposedText} name={item.label} />}
+    {item.type === 'metadata' && task.draft && <div className="space-y-3">{[['title', 'Suggested title'], ['description', 'Suggested description']].map(([field, label]) => task.draft[field] ? <WordingBox key={field} label={label} value={task.draft[field]} name={item.label} /> : null)}</div>}
+    {item.targetUrl && <p className="text-sm">Link to this page: <a href={item.targetUrl} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-4">{item.targetUrl}<ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a></p>}
+    {item.reason && <p className="text-sm leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">Why: </span>{item.reason}</p>}
+    <div className="flex flex-wrap items-center gap-3">
+      {editable ? <button type="button" role="checkbox" aria-checked={false} disabled={busy || !onTogglePublished} onClick={() => onTogglePublished?.(task.id, true)} className="inline-flex h-12 items-center rounded-lg bg-emerald-600 px-6 text-base font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"><CheckCircle2 className="mr-2 h-5 w-5" aria-hidden="true" />I published this edit</button>
+        : <Button className="h-12 px-6 text-base" disabled={busy} onClick={() => onStatus(task.id, 'done')}><CheckCircle2 className="mr-2 h-5 w-5" aria-hidden="true" />Mark check complete</Button>}
+      {total > 1 && <Button variant="outline" className="h-12" disabled={busy} onClick={() => onSkip(task.id)}>Skip for now</Button>}
+    </div>
+    <div className="space-y-3 border-t pt-4 text-sm">
+      {editable && <details><summary className="cursor-pointer font-medium text-emerald-700 dark:text-emerald-300">Show me how</summary><ol className="mt-3 list-decimal space-y-2 pl-5 leading-relaxed"><li>Open this page in {where}.</li><li>Find this spot: {item.location || 'the part of the page described above'}.</li><li>{item.proposedText ? 'Paste the new wording' : 'Make the change'}, then save and publish.</li><li>Come back here and press “I published this edit”.</li></ol></details>}
+      {item.currentQuote && <details><summary className="cursor-pointer font-medium">See what is there now</summary><blockquote className="mt-3 whitespace-pre-wrap break-words rounded-lg border bg-background/50 p-3 leading-relaxed">{item.currentQuote}</blockquote></details>}
+      <button type="button" onClick={() => askMentor(item.label)} className="flex min-h-11 items-center gap-2 font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300"><MessageCircle className="h-4 w-4" aria-hidden="true" />Stuck? Ask the mentor about this step</button>
+      <Button size="sm" variant="ghost" className="px-0 text-muted-foreground" disabled={busy} onClick={() => onStatus(task.id, 'dismissed')}>Dismiss this step</Button>
+    </div>
+  </article>;
+}
+
+function MarkedTask({ task, busy, onTogglePublished }) {
+  const id = useId();
+  return <article aria-label={task.recommendation.label} className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/20">
+    <Checkbox id={id} checked disabled={busy || !onTogglePublished} onCheckedChange={checked => onTogglePublished?.(task.id, checked === true)} />
+    <div className="min-w-0"><p className="break-words text-sm font-medium">{task.recommendation.label}</p><Label htmlFor={id} className="text-xs font-normal text-muted-foreground">I published this edit</Label></div>
+  </article>;
+}
+
 function SavedTask({ task, pageUrl, index, expanded = false, busy, onStatus, selected, onTogglePublished, tracking }) {
   const item = task.recommendation;
   const earlier = task.status === 'needs_review';
@@ -89,19 +145,33 @@ function SavedTask({ task, pageUrl, index, expanded = false, busy, onStatus, sel
   </article>;
 }
 
-export default function SavedPagePlan({ plan, busy, savingStatus, error, onStatus, onReload, selectedTaskIds = [], onTogglePublished, tracking = false }) {
+export default function SavedPagePlan({ plan, busy, savingStatus, error, onStatus, onReload, selectedTaskIds = [], onTogglePublished, tracking = false, platform = '' }) {
+  const [skipped, setSkipped] = useState([]);
   const pageUrl = plan.review.evidence.pageUrl;
   const current = plan.tasks.filter(task => task.status === 'todo');
   const earlier = plan.tasks.filter(task => task.status === 'needs_review');
   const history = plan.tasks.filter(task => ['done', 'dismissed'].includes(task.status));
   const renderTask = (task, index, expanded = false) => <SavedTask key={task.id} task={task} pageUrl={pageUrl} index={index} expanded={expanded} busy={busy} onStatus={onStatus} selected={selectedTaskIds.includes(task.id)} onTogglePublished={onTogglePublished} tracking={tracking} />;
+  // Focus view: the next unfinished step leads; marked and skipped steps stay reachable below.
+  const marked = current.filter(task => selectedTaskIds.includes(task.id));
+  const queue = current.filter(task => !selectedTaskIds.includes(task.id) && !skipped.includes(task.id));
+  const later = [...queue.slice(1), ...current.filter(task => skipped.includes(task.id) && !selectedTaskIds.includes(task.id))];
+  const number = task => current.indexOf(task) + 1;
+  const focusTasks = <>
+    <div className="space-y-2" aria-hidden="true"><div className="flex gap-1.5">{current.map(task => <div key={task.id} className={`h-1.5 flex-1 rounded-full ${selectedTaskIds.includes(task.id) ? 'bg-emerald-500' : queue[0]?.id === task.id ? 'bg-emerald-300 dark:bg-emerald-700' : 'bg-muted'}`} />)}</div></div>
+    <p className="text-sm text-muted-foreground">{marked.length} of {current.length} marked as published</p>
+    {queue[0] && <FocusTask key={queue[0].id} task={queue[0]} pageUrl={pageUrl} step={number(queue[0])} total={current.length} platform={platform} busy={busy} onStatus={onStatus} onTogglePublished={onTogglePublished} onSkip={id => setSkipped(previous => [...previous, id])} />}
+    {!queue[0] && marked.length > 0 && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium dark:border-emerald-800 dark:bg-emerald-950/20">Nice work. Press “Start tracking published edits” below to finish.</p>}
+    {marked.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">Marked as published</h3>{marked.map(task => <MarkedTask key={task.id} task={task} busy={busy} onTogglePublished={onTogglePublished} />)}</div>}
+    {later.length > 0 && <div className="space-y-3"><h3 className="text-sm font-semibold">{queue[0] ? 'Coming up' : 'Skipped steps'}</h3>{later.map(task => renderTask(task, number(task)))}</div>}
+  </>;
   const activeTasks = <>
-    {current.length > 0 && <div className="space-y-3">{current.map((task, index) => renderTask(task, index + 1, index === 0))}</div>}
+    {current.length > 0 && (tracking ? <div className="space-y-3">{current.map((task, index) => renderTask(task, index + 1, index === 0))}</div> : focusTasks)}
     {earlier.length > 0 && <div className="space-y-3"><h3 className="text-sm font-semibold">Earlier suggestions to review</h3>{earlier.map((task, index) => renderTask(task, current.length + index + 1))}</div>}
   </>;
   return <section aria-label="Saved page tasks" className="mb-6 space-y-4 rounded-xl border bg-card p-5 md:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3"><h2 id="page-tasks-heading" tabIndex={-1} className="flex items-center gap-2 text-xl font-semibold"><ListChecks className="h-5 w-5" aria-hidden="true" />{tracking ? current.length + earlier.length > 0 ? 'Saved ideas' : 'Your saved changes' : 'Your next changes'}</h2><span className="text-xs text-muted-foreground">{current.length + earlier.length} remaining · Saved</span></div>
-    {!tracking && current.length > 0 && <p className="text-sm text-muted-foreground">Make the edits on your website, then select the ones you published.</p>}
+    {!tracking && current.length > 0 && <p className="text-sm text-muted-foreground">One step at a time. Make the change on your website, then mark it as published.</p>}
     {error && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{error}</p><Button size="sm" variant="outline" disabled={busy} onClick={onReload}>Reload saved tasks</Button></div>}
     {savingStatus && <p role="status" className="text-xs text-muted-foreground">Saving task status…</p>}
     {tracking && current.length + earlier.length > 0 ? <details><summary className="cursor-pointer text-sm font-medium">Other saved ideas ({current.length + earlier.length})</summary><div className="mt-4 space-y-3">{activeTasks}</div></details> : activeTasks}
