@@ -163,7 +163,7 @@ export function areaProfileNotices(profile, context) {
   if (!profile || !context || Date.parse(context.confirmedAt || '') >= Date.parse(profile.confirmedAt || '')) return [];
   const names = new Set((profile.services || []).map(normalize));
   const different = (context.services || []).filter(service => !names.has(normalize(service)));
-  return different.length ? [`Your saved area includes services not listed in your latest business profile: ${different.join(', ')}. Review the area details and save them again if you still offer these services here. Your saved plans have not changed.`] : [];
+  return different.length ? [`Your business profile changed. Please check that these services are still right for this area: ${different.join(', ')}. Nothing you saved has changed.`] : [];
 }
 
 export async function readNewPageWorkspace(userId) {
