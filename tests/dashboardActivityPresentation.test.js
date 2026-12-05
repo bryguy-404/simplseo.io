@@ -50,3 +50,17 @@ describe('dashboard activity emphasis', () => {
     }
   });
 });
+
+import { dashboardActivityTrend } from '../app/lib/dashboardActivityPresentation';
+describe('big-number trend', () => {
+  const window = { startDate: '2026-11-05', endDate: '2026-12-02' };
+  const day = index => new Date(Date.parse('2026-11-05T00:00:00Z') + index * 86400000).toISOString().slice(0, 10);
+  const daily = Array.from({ length: 28 }, (_, index) => ({ date: day(index), clicks: index < 14 ? 0 : 1, impressions: index < 14 ? 10 : 20 }));
+  it('compares the last two weeks with the two before', () => {
+    expect(dashboardActivityTrend(window, daily, 'impressions')).toEqual({ earlier: 140, recent: 280, direction: 'up' });
+    expect(dashboardActivityTrend(window, daily.map(row => ({ ...row, impressions: 5, clicks: 0 })), 'clicks').direction).toBe('same');
+  });
+  it('says nothing when any day is missing', () => {
+    expect(dashboardActivityTrend(window, daily.slice(1), 'impressions')).toBeNull();
+  });
+});

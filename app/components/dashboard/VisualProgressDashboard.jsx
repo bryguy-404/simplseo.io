@@ -9,7 +9,7 @@ import { useOnboarding } from '../../contexts/OnboardingContext';
 import { authenticatedFetch } from '../../lib/authenticatedFetch';
 import { reconnectGsc } from '../../lib/reconnectGsc';
 import { propertyContainsUrl } from '../../lib/revampState';
-import { dashboardActivityState, activityDayLabel } from '../../lib/dashboardActivityPresentation';
+import { dashboardActivityState, dashboardActivityTrend, activityDayLabel } from '../../lib/dashboardActivityPresentation';
 import { dashboardNextAction, mergeDashboardWork, prioritizeDashboardWork } from '../../lib/dashboardWorkPresentation';
 import { progressTimeline, resultMetrics } from '../../lib/progressPresentation';
 import { progressDate } from './ProgressVisuals';
@@ -45,6 +45,13 @@ function WorkComparison({ checkpoint }) {
     })}</dl>
     <details><summary className="cursor-pointer text-xs text-muted-foreground">Comparison dates and previous numbers</summary><div className="mt-2 space-y-2 text-xs text-muted-foreground"><p>Before: {progressDate(before?.startDate)}–{progressDate(before?.endDate)}<br />After: {progressDate(after?.startDate)}–{progressDate(after?.endDate)}</p><p>{metrics.map(metric => `${metric.label}: ${count(metric.before)} → ${count(metric.after)}`).join(' · ')}</p><p>Average position is an average; closer to 1 is better. These numbers do not establish what caused a change.</p>{checkpoint.lowVolume && <p>A small amount of activity so far. More time can help clarify the direction.</p>}</div></details>
   </div>;
+}
+
+// One calm line under a big number: the last two weeks against the two before.
+function ActivityTrend({ trend }) {
+  if (!trend) return null;
+  const Icon = trend.direction === 'up' ? ArrowUpRight : trend.direction === 'down' ? ArrowDownRight : Minus;
+  return <p className="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground"><Icon className={`h-3.5 w-3.5 shrink-0 ${trend.direction === 'up' ? 'text-emerald-600 dark:text-emerald-400' : ''}`} aria-hidden="true" /><span><span className="font-medium text-foreground">{count(trend.recent)}</span> in the last two weeks, {trend.direction === 'same' ? 'the same as' : `${trend.direction} from ${count(trend.earlier)} in`} the two before</span></p>;
 }
 
 function WorkCard({ item, now }) {
@@ -199,6 +206,9 @@ export default function VisualProgressDashboard() {
   const action = dashboardNextAction(work, { reconnectRequired: connectionNeeded, setupRequired: Boolean(data.progressReviewRequired || data.revampStatus === 'in-progress'), hasWorkError: Boolean(workError), fallbackPage: nextPage, now });
   const partial = Boolean(workResponse?.coverage?.partial || workResponse?.nextCursor || workError);
   const business = data.businessName || 'Your website';
+  const only = work.length === 1 ? work[0] : null;
+  const repeatsNextStep = Boolean(only && !partial && !workBusy && !connectionNeeded && action.href === only.href && action.title === only.title
+    && !only.latestCheckpoint && !only.stale && !only.nextReviewAt && !only.publication && !progressTimeline(only, now));
 
   return <MainLayout feedbackOverview topPages={availablePages.map(page => ({ ...page, page: page.pageUrl }))} impressionTrends={overview?.daily || []}>
     <div className="space-y-6 text-foreground sm:space-y-8" data-testid="visual-progress-dashboard">
@@ -219,29 +229,30 @@ export default function VisualProgressDashboard() {
           {activityBusy && !overview && <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground"><BrandLoader tone="brand" className="h-4 w-4" aria-hidden="true" />Loading search activity…</div>}
           {overview && <>
             <div className="grid grid-cols-2 gap-3 sm:gap-6">
-              {[['impressions', 'Appearances in Google', 'Times your pages appeared in search', Eye], ['clicks', 'Clicks from Google', 'Visits from a Google search result', MousePointer2]].map(([key, label, description, Icon]) => <div key={key} className={`min-w-0 rounded-xl border p-4 sm:p-5 ${key === 'impressions' ? 'border-emerald-300/50 bg-emerald-50/40 dark:border-emerald-700/50 dark:bg-emerald-950/15' : 'bg-background/30'}`}><p className="flex items-center gap-2 text-xs font-medium sm:text-sm"><Icon className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />{label}</p><p className="my-2 text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{count(overview.totals[key])}</p><p className="text-xs leading-relaxed text-muted-foreground">{description}</p></div>)}
+              {[['impressions', 'Appearances in Google', 'Times your pages appeared in search', Eye], ['clicks', 'Clicks from Google', 'Visits from a Google search result', MousePointer2]].map(([key, label, description, Icon]) => <div key={key} className={`min-w-0 rounded-xl border p-4 sm:p-5 ${key === 'impressions' ? 'border-emerald-300/50 bg-emerald-50/40 dark:border-emerald-700/50 dark:bg-emerald-950/15' : 'bg-background/30'}`}><p className="flex items-center gap-2 text-xs font-medium sm:text-sm"><Icon className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />{label}</p><p className="my-2 text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{count(overview.totals[key])}</p><p className="text-xs leading-relaxed text-muted-foreground">{description}</p><ActivityTrend trend={dashboardActivityTrend(overview.window, overview.daily, key)} /></div>)}
             </div>
             {activityState === 'zero' ? <div className="rounded-xl border border-dashed p-5"><h3 className="font-medium">Start with one useful page improvement</h3><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Google reported no search activity in this period. You can still review a page and make sure it clearly explains your services.</p><Link href={nextPage ? reviewHref(nextPage) : '/low-ctr'} className="mt-3 inline-flex items-center gap-2 text-sm font-medium underline">Choose a page to review<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link></div> : <WeeklySearchActivity overview={overview} />}
             {activityState === 'appearances' && <p className="text-sm text-muted-foreground">Your pages appeared in search. No clicks were reported in this period.</p>}
-            <p className="text-xs leading-relaxed text-muted-foreground">Google Search Console · observed {progressDate(overview.fetchedAt)}. Pacific reporting dates; the most recent three days are excluded. This is overall search activity, not a measured result of your edits.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">From Google, updated {progressDate(overview.fetchedAt)}. The last three days are left out while Google finishes counting them. These numbers cover your whole website, not only your edits.</p>
           </>}
           {!activityBusy && !overview && !activityError && <p className="text-sm text-muted-foreground">Search activity is not available yet.</p>}
         </CardContent>
       </Card>
 
-      <section id="page-progress" className="scroll-mt-24 space-y-4" aria-labelledby="page-work-heading">
+      {/* With one saved page that the next step above already describes, the card below would only repeat it. */}
+      {repeatsNextStep ? <span id="page-progress" className="scroll-mt-24" /> : <section id="page-progress" className="scroll-mt-24 space-y-4" aria-labelledby="page-work-heading">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="page-work-heading" className="text-xl font-semibold">Your page work</h2><p className="mt-1 text-sm text-muted-foreground">{work.length ? `${work.length} saved ${work.length === 1 ? 'page' : 'pages'}${partial ? ' loaded · this list may be incomplete' : ''}` : 'Your edits, drafts and next reviews in one place.'}</p></div>{(work.length > 3 || workResponse?.nextCursor) && <Button variant="ghost" size="sm" onClick={() => setAllWork(value => !value)} aria-expanded={allWork}>{allWork ? 'Show top three' : 'View all saved work'}<ChevronDown className={`ml-2 h-4 w-4 ${allWork ? 'rotate-180' : ''}`} aria-hidden="true" /></Button>}</div>
         {workError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"><p>{workError}</p><Button size="sm" variant="outline" disabled={workBusy} onClick={() => loadWork()}>Retry saved work</Button></div>}
         {workBusy && !workResponse && <p role="status" className="flex items-center gap-2 py-5 text-sm text-muted-foreground"><BrandLoader tone="brand" className="h-4 w-4" aria-hidden="true" />Loading saved work…</p>}
         {work.length > 0 ? <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">{(allWork ? work : work.slice(0, 3)).map(item => <WorkCard key={item.key} item={item} now={now} />)}</div> : workResponse && !workError && <div className="flex items-start gap-4 rounded-xl border border-dashed p-5"><Files className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" /><div><h3 className="text-sm font-medium">{partial ? 'There is more saved work to check' : 'Your work will appear here'}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{partial ? 'Open all saved work and load the next batch to see more pages.' : 'Save a page plan or a new-page draft. After you publish and confirm an edit, we’ll show its tracking dates here too.'}</p></div></div>}
         {allWork && workResponse?.nextCursor && <Button variant="outline" disabled={workBusy} onClick={() => loadWork(workResponse.nextCursor)}>{workBusy ? 'Loading…' : 'Load more saved work'}</Button>}
         {workBusy && workResponse && <p role="status" className="text-xs text-muted-foreground">Loading saved work…</p>}
-      </section>
+      </section>}
 
       {overview && <Card className="gap-4"><CardHeader className="px-5 sm:px-6"><CardTitle role="heading" aria-level={2} className="text-lg">Pages to review</CardTitle><CardDescription>Choose a page using its current search activity.</CardDescription></CardHeader><CardContent className="space-y-3 px-5 sm:px-6">
         {availablePages.length ? <ul className="divide-y">{(allPages ? availablePages : availablePages.slice(0, 5)).map(page => <li key={page.pageUrl} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0 flex-1"><a href={page.pageUrl} target="_blank" rel="noopener noreferrer" className="break-all text-sm font-medium hover:underline">{pageLabel(page.pageUrl)} <ExternalLink className="inline h-3 w-3" aria-hidden="true" /><span className="sr-only"> Open website in a new tab</span></a>{pageLabel(page.pageUrl) === 'Homepage' && <p className="mt-1 break-all text-xs text-muted-foreground">{page.pageUrl}</p>}<p className="mt-1 text-xs text-muted-foreground">{count(page.clicks)} clicks · {count(page.impressions)} appearances</p></div><Button variant="outline" size="sm" asChild><Link href={reviewHref(page.pageUrl)} aria-label={`${knownPages.has(page.pageUrl) ? 'Open work for' : 'Review'} ${pageLabel(page.pageUrl)}`}>{knownPages.has(page.pageUrl) ? 'Open page work' : 'Review page'}</Link></Button></li>)}</ul> : <p className="text-sm text-muted-foreground">Google returned no page activity for this period. You can still <Link href="/low-ctr" className="underline">review an existing page</Link>.</p>}
-        {availablePages.length > 5 && <Button variant="ghost" size="sm" onClick={() => setAllPages(value => !value)}>{allPages ? 'Show fewer pages' : `Show all ${availablePages.length} returned pages`}</Button>}
-        <p className="text-xs text-muted-foreground">Up to {overview.coverage?.pages?.limit || 100} pages returned by Google, ordered by appearances. This is a partial search report, not an indexing report or a complete website list.</p>
+        {availablePages.length > 5 && <Button variant="ghost" size="sm" onClick={() => setAllPages(value => !value)}>{allPages ? 'Show fewer pages' : `Show all ${availablePages.length} pages`}</Button>}
+        <p className="text-xs text-muted-foreground">Google lists up to {overview.coverage?.pages?.limit || 100} pages here, most-seen first. It may not include every page on your website.</p>
       </CardContent></Card>}
 
       <details className="rounded-xl border px-5 py-4 text-sm sm:px-6"><summary className="cursor-pointer font-medium">Website details and more tools</summary><div className="mt-5 grid gap-5 md:grid-cols-2"><div className="space-y-3 text-muted-foreground"><p className="flex items-center gap-2 font-medium text-foreground"><CheckCheck className="h-4 w-4" aria-hidden="true" />Website monitoring</p><p>{tracked.length ? `${tracked.length} tracked pages. Their observations may use different dates from the search activity above.` : 'Review your website setup and saved page observations.'} No search data does not mean a page is unindexed.</p><Link href="/revamp" className="inline-block underline">Review website setup</Link>{setupWorkspace?.eligible && !setupWorkspace?.profile?.confirmedAt && !setupWorkspace?.session?.profileConfirmed && <p><Link href="/settings" className="underline">Review your business details</Link> for more relevant recommendations.</p>}</div><nav aria-label="More SEO tools" className="flex flex-col items-start gap-3"><Link href="/low-ctr" className="underline">Improve an existing page</Link><Link href="/generic-keywords" className="underline">Find new page ideas</Link><Link href="/chatbot" className="underline">Ask the SEO Mentor</Link><Link href="/revamp/history" className="text-muted-foreground underline">Previous website work</Link></nav></div></details>

@@ -53,3 +53,13 @@ export function activityDayLabel(value, options = {}) {
   const time = calendarTime(value);
   return time === null ? 'Date unavailable' : new Date(time).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...options });
 }
+
+// Direction for one big number: the last two weeks against the two before.
+// Only when all 28 days were reported, so a missing day never reads as a drop.
+export function dashboardActivityTrend(window, daily, key) {
+  const weeks = dashboardActivityWeeks(window, daily);
+  if (weeks.length !== 4 || weeks.some(week => !week.complete)) return null;
+  const earlier = weeks[0][key] + weeks[1][key];
+  const recent = weeks[2][key] + weeks[3][key];
+  return { earlier, recent, direction: recent > earlier ? 'up' : recent < earlier ? 'down' : 'same' };
+}

@@ -71,7 +71,7 @@ test('weekly bars preserve partial dates and have keyboard-accessible daily numb
   const state = await openDashboard(page);
   await expect(page.getByRole('heading', { name: 'Make your first useful change' })).toBeVisible();
   await expect(page.getByRole('img', { name: /^Weekly reported appearances/ })).toBeVisible();
-  await expect(page.getByText('1/7 days · partial')).toHaveCount(4);
+  await expect(page.getByText('1 of 7 days so far')).toHaveCount(4);
   const toggle = page.getByRole('button', { name: 'Clicks', exact: true });
   await toggle.focus(); await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');

@@ -143,7 +143,7 @@ export default function WeeklySearchActivity({ overview }) {
           <div className={`${columns} mt-3`}>
             {weeks.map(week => <div key={week.startDate} className="min-w-0 text-center">
               <p className="text-xs font-medium leading-relaxed sm:text-sm"><span className="block sm:inline">{activityDayLabel(week.startDate)}</span><span className="block text-muted-foreground sm:inline"> – {activityDayLabel(week.endDate)}</span></p>
-              <p className="mt-1 text-[11px] text-muted-foreground">{week.complete ? '7 days reported' : week.reportedDays ? `${week.reportedDays}/7 days · partial` : 'No days reported'}</p>
+              {!week.complete && <p className="mt-1 text-[11px] text-muted-foreground">{week.reportedDays ? `${week.reportedDays} of 7 days so far` : 'No days reported'}</p>}
             </div>)}
           </div>
         </div>
