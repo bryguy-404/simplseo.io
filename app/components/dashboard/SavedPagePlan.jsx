@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { CheckCircle2, Copy, ExternalLink, ListChecks, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { builderSteps } from '../../lib/builderSteps';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -85,7 +86,7 @@ function WordingBox({ label, value, name }) {
 function FocusTask({ task, pageUrl, step, total, platform, busy, onStatus, onTogglePublished, onSkip }) {
   const item = task.recommendation;
   const editable = isSelectableEdit(task, pageUrl);
-  const where = platform ? `your ${platform} editor` : 'your website editor';
+  const how = builderSteps(platform, item.type, { location: item.location, hasWording: Boolean(item.proposedText) });
   return <article aria-label={item.label} className="space-y-5 rounded-xl border border-emerald-300 bg-background/80 p-5 md:p-6 dark:border-emerald-800">
     <div>
       <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Step {step} of {total}{task.priority === 'optional' ? ' · Optional' : ''}</p>
@@ -103,7 +104,7 @@ function FocusTask({ task, pageUrl, step, total, platform, busy, onStatus, onTog
       {total > 1 && <Button variant="outline" className="h-12" disabled={busy} onClick={() => onSkip(task.id)}>Skip for now</Button>}
     </div>
     <div className="space-y-3 border-t pt-4 text-sm">
-      {editable && <details><summary className="cursor-pointer font-medium text-emerald-700 dark:text-emerald-300">Show me how</summary><ol className="mt-3 list-decimal space-y-2 pl-5 leading-relaxed"><li>Open this page in {where}.</li><li>Find this spot: {item.location || 'the part of the page described above'}.</li><li>{item.proposedText ? 'Paste the new wording' : 'Make the change'}, then save and publish.</li><li>Come back here and press “I published this edit”.</li></ol></details>}
+      {editable && <details><summary className="cursor-pointer font-medium text-emerald-700 dark:text-emerald-300">Show me how{how.name ? ` in ${how.name}` : ''}</summary><ol className="mt-3 list-decimal space-y-2 pl-5 leading-relaxed">{how.steps.map(step => <li key={step}>{step}</li>)}</ol>{how.name && <p className="mt-3 text-xs text-muted-foreground">{how.name} sometimes renames its menus. If yours looks different, ask the mentor below.</p>}</details>}
       {item.currentQuote && <details><summary className="cursor-pointer font-medium">See what is there now</summary><blockquote className="mt-3 whitespace-pre-wrap break-words rounded-lg border bg-background/50 p-3 leading-relaxed">{item.currentQuote}</blockquote></details>}
       <button type="button" onClick={() => askMentor(item.label)} className="flex min-h-11 items-center gap-2 font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300"><MessageCircle className="h-4 w-4" aria-hidden="true" />Stuck? Ask the mentor about this step</button>
       <Button size="sm" variant="ghost" className="px-0 text-muted-foreground" disabled={busy} onClick={() => onStatus(task.id, 'dismissed')}>Dismiss this step</Button>
