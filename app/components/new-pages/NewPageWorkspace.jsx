@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import NewPagePlan from './NewPagePlan';
 import { areaKey, areaLabel, contextKey, displayDate, fieldClass, safeLink } from './shared';
+import { ResearchSummary } from '../dashboard/PageReviewAssessment';
 
 async function request(path = '', body, signal, method = 'POST') {
   const response = await authenticatedFetch(`/api/new-page-plans${path}`, body === undefined ? { signal } : {
@@ -47,7 +48,7 @@ function Evidence({ research, idea }) {
       <p>{idea.reason}</p>
       {idea.distinctValue && <p>{idea.distinctValue}</p>}
       {idea.checkedPageUrls?.length > 0 && <div><p className="font-medium">Existing pages compared</p>{idea.checkedPageUrls.map(url => safeLink(url) && <a key={url} className="mt-2 block break-all underline" href={safeLink(url)} target="_blank" rel="noopener noreferrer">{url}</a>)}</div>}
-      {research?.summary && <p className="text-muted-foreground">{research.summary}</p>}
+      {research?.summary && <div className="text-muted-foreground"><ResearchSummary summary={research.summary} sources={research.sources || []} /></div>}
       {(research?.sources || []).map((source, index) => safeLink(source.url) && <a key={`${source.url}-${index}`} className="block break-words underline" href={safeLink(source.url)} target="_blank" rel="noopener noreferrer">{source.title || source.url}</a>)}
       <p className="text-xs text-muted-foreground">A supported idea to evaluate, not a prediction of rankings or demand.</p>
     </div>

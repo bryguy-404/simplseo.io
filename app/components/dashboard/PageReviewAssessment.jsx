@@ -43,7 +43,7 @@ const markdownComponents = {
   pre: ({ children }) => <pre className="max-w-full overflow-x-auto rounded bg-muted p-3 text-xs">{children}</pre>,
 };
 
-function ResearchSummary({ summary, sources }) {
+export function ResearchSummary({ summary, sources = [] }) {
   const allowedUrls = new Set(sources.map(source => normalizedSourceUrl(source.url)).filter(Boolean));
   return <div className="space-y-3 break-words" aria-label="Web research summary"><ReactMarkdown skipHtml allowedElements={markdownElements} components={{ ...markdownComponents,
     a: ({ href, children }) => {
