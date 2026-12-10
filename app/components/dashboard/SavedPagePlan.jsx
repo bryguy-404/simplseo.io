@@ -168,7 +168,8 @@ export default function SavedPagePlan({ plan, busy, savingStatus, error, onStatu
   </>;
   const activeTasks = <>
     {current.length > 0 && (tracking ? <div className="space-y-3">{current.map((task, index) => renderTask(task, index + 1, index === 0))}</div> : focusTasks)}
-    {earlier.length > 0 && <div className="space-y-3"><h3 className="text-sm font-semibold">Earlier suggestions to review</h3>{earlier.map((task, index) => renderTask(task, current.length + index + 1))}</div>}
+    {/* Left over from an earlier review. Kept, but out of the way of the current steps. */}
+    {earlier.length > 0 && <details className="rounded-lg border p-4"><summary className="min-h-11 cursor-pointer content-center text-sm font-medium text-muted-foreground">Older suggestions ({earlier.length})</summary><div className="mt-3 space-y-3"><p className="text-sm text-muted-foreground">These came from an earlier review and may be out of date. You can ignore them, or open one and choose “This still applies”.</p>{earlier.map((task, index) => renderTask(task, current.length + index + 1))}</div></details>}
   </>;
   return <section aria-label="Saved page tasks" className="mb-6 space-y-4 rounded-xl border bg-card p-5 md:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3"><h2 id="page-tasks-heading" tabIndex={-1} className="flex items-center gap-2 text-xl font-semibold"><ListChecks className="h-5 w-5" aria-hidden="true" />{tracking ? current.length + earlier.length > 0 ? 'Saved ideas' : 'Your saved changes' : 'Your next changes'}</h2><span className="text-xs text-muted-foreground">{current.length + earlier.length} remaining · Saved</span></div>
