@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto';
-import { PAGE_REVIEW_MODEL } from '../pageReviewPolicy';
+import { PAGE_REVIEW_MODEL, REVIEW_INSTRUCTIONS } from '../pageReviewPolicy';
 
 export const PAGE_REVIEW_VERSION = 6;
 const BASELINE_VERSION = 1;
+// A change to the review's rules must count as a change: otherwise "Check for updates" on an
+// unchanged page reuses advice written under the old rules.
+const RULES = createHash('sha256').update(REVIEW_INSTRUCTIONS).digest('hex').slice(0, 16);
 const volatile = new Set(['fetchedAt', 'checkedAt', 'facts', 'limitations', 'limitation', 'inspectionUrl', 'savedRows', 'savedSample']);
 
 // Observation times and generated fact prose change on every read. Compare the
@@ -27,7 +30,7 @@ function fingerprint(context, queryLimit = Infinity) {
     currentPage, evidence, diagnostics, ownerGoal, focusKeywords,
     ...(businessProfile ? { businessProfile: { ...businessProfile, confirmedAt: null } } : {}),
     property: provenance.property, websiteRunId: provenance.websiteRunId, pageUrl: provenance.pageUrl,
-    model: PAGE_REVIEW_MODEL, reviewVersion: PAGE_REVIEW_VERSION,
+    model: PAGE_REVIEW_MODEL, reviewVersion: PAGE_REVIEW_VERSION, rules: RULES,
   }, '', queryLimit))).digest('hex');
 }
 
